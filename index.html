@@ -99,7 +99,12 @@ textarea{resize:vertical;min-height:70px}
 .suffix{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--paper);border:1px solid var(--gold3);border-radius:10px}
 .suffix input{border:0;background:transparent;box-shadow:none}
 .suffix:focus-within{box-shadow:0 0 0 4px rgba(233,196,106,.25)}
-.suffix span{padding:0 12px;color:#7a3a46;font-weight:700;font-size:15px}
+.suffix button{min-width:60px;min-height:44px;padding:0 12px;border:0;background:transparent;color:#7a3a46;font-weight:700;font-size:15px;cursor:pointer}
+.tip{margin:6px 0 0;font-size:14px;color:#cfe3d6}
+.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;margin-top:8px}
+.links button{min-height:44px;padding:0;border:0;background:none;color:var(--gold2);font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.links button:disabled{opacity:.55;cursor:not-allowed}
+.suffix span{padding:0 12px;color:#7a3a46;font-weight:700;font-size:15px}.suffix span span{padding:0}
 .mine{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
 .mine li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(0,0,0,.18);border:1px solid rgba(233,196,106,.25);border-radius:12px;padding:8px 8px 8px 12px;overflow:hidden}
 .mine li.in{animation:liIn .5s cubic-bezier(.2,.9,.3,1.15)}
@@ -230,9 +235,21 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
    <form id="lf" autocomplete="on">
     <label for="lEmail">Your work email</label>
     <div class="suffix"><input id="lEmail" name="email" autocomplete="username" inputmode="email" maxlength="64" required placeholder="first.last"><span>@<span class="dom"></span></span></div>
-    <div class="btns"><button class="btn wide" id="lSend" type="submit">Email me a sign-in link</button></div>
+    <label for="lPass">Password</label>
+    <div class="suffix"><input id="lPass" name="password" type="password" maxlength="128" required aria-describedby="lTip"><button id="lShow" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
+    <p class="tip" id="lTip">At least 8 characters. Pick a new one, not your work password.</p>
+    <div class="btns"><button class="btn wide" id="lSend" type="submit">Create my account</button></div>
+    <div class="links"><button id="lMode" type="button">I already have an account</button><button id="lForgot" type="button">Forgot password?</button></div>
    </form>
    <div class="toast" id="ltoast" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="verifyTitle" id="verify" hidden>
+   <h2 id="verifyTitle">Check your inbox</h2>
+   <p class="sub">Open the confirmation link we emailed to <strong id="vEmail"></strong>, then come back here. You only do this once. If you can't see it, look in your junk folder.</p>
+   <div class="btns"><button class="btn wide" id="vDone" type="button">I've confirmed my email</button></div>
+   <div class="links"><button id="vAgain" type="button">Send it again</button><button id="vOther" type="button">Use another email</button></div>
+   <div class="toast" id="vtoast" role="status" aria-live="polite"></div>
   </section>
 
   <section class="panel" aria-labelledby="formTitle" id="editor" hidden>
@@ -291,7 +308,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <script type="module">
 import config from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, onAuthStateChanged, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, doc, onSnapshot, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const DOMAIN = (config.allowedDomain || 'inditechme.com').toLowerCase();
@@ -767,48 +784,122 @@ const people = () => Object.keys(rows).filter(id => (rows[id].items || []).lengt
   .sort((a, b) => (b.id === me?.uid) - (a.id === me?.uid) || a.label.localeCompare(b.label));
 
 // ---- sign-in ----
-let finishLink = null;
+// Passwords, not email links: the free Firebase plan sends only 5 sign-in links a day, but 1,000 address confirmations.
+const AUTH_ERRORS = {
+  'auth/invalid-credential': "That email and password don't match. Try again, press Forgot password, or create an account if you're new.",
+  'auth/email-already-in-use': 'You already have an account. Enter your password, or press Forgot password to set one.',
+  'auth/weak-password': 'Please choose a longer password.',
+  'auth/quota-exceeded': "The board has sent all the emails it's allowed for today. Please try again tomorrow.",
+  'auth/too-many-requests': 'Too many tries in a short time. Wait a few minutes, then try again.',
+  'auth/network-request-failed': "Couldn't reach the sign-in service. Check your connection and try again.",
+  'auth/invalid-email': "That email address doesn't look right. Check it and try again.",
+  'auth/user-disabled': 'This account has been switched off. Please ask the organiser.'
+};
+AUTH_ERRORS['auth/wrong-password'] = AUTH_ERRORS['auth/user-not-found'] = AUTH_ERRORS['auth/invalid-credential'];
+const authFail = (el, err) => { console.error(err); toast(el, AUTH_ERRORS[err?.code] || `That didn't work. Please tell the organiser: ${err?.code || 'unknown error'}.`, null, true); };
+// No return address in these emails: Firebase refuses any site missing from its authorised domains, and the board is on more than one.
+
+let joining;
+function setMode(join) {
+  joining = join;
+  $('loginTitle').textContent = join ? 'Join the board' : 'Welcome back';
+  $('lSend').textContent = join ? 'Create my account' : 'Sign in';
+  $('lMode').textContent = join ? 'I already have an account' : "I'm new here";
+  $('lTip').hidden = !join;
+  $('lForgot').hidden = join;
+  $('lPass').autocomplete = join ? 'new-password' : 'current-password';
+}
+setMode(!store.get('ssMember'));
+$('lMode').onclick = () => { setMode(!joining); toast('ltoast', ''); };
+$('lShow').onclick = () => {
+  const show = $('lPass').type === 'password';
+  $('lPass').type = show ? 'text' : 'password';
+  $('lShow').textContent = show ? 'Hide' : 'Show';
+  $('lShow').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  $('lShow').setAttribute('aria-pressed', show);
+};
+
+function typedEmail() {
+  let v = $('lEmail').value.trim().toLowerCase();
+  if (!v) { toast('ltoast', 'Enter your work email first.', null, true); $('lEmail').focus(); return null; }
+  if (!v.includes('@')) v += '@' + DOMAIN;
+  if (allowed(v)) return v;
+  toast('ltoast', `Please use your @${DOMAIN} address.`, null, true);
+  return null;
+}
+
 $('lf').addEventListener('submit', async e => {
   e.preventDefault();
-  let v = $('lEmail').value.trim().toLowerCase();
-  if (!v.includes('@')) v += '@' + DOMAIN;
-  if (!allowed(v)) return toast('ltoast', `Please use your @${DOMAIN} address.`, null, true);
-  if (finishLink) { const f = finishLink; finishLink = null; $('lSend').textContent = 'Email me a sign-in link'; return f(v); }
+  const v = typedEmail(), pass = $('lPass').value;
+  if (!v) return;
+  if (joining && pass.length < 8) return toast('ltoast', 'Please use at least 8 characters for your password.', null, true);
   $('lSend').disabled = true;
+  toast('ltoast', joining ? 'Creating your account…' : 'Signing you in…');
   try {
-    await sendSignInLinkToEmail(auth, v, {url: location.origin + location.pathname, handleCodeInApp: true});
-    store.set('ssEmail', v);
-    toast('ltoast', `Check ${v} for your sign-in link. Open it on this device.`);
-    burstFrom($('lSend'), 40);
+    if (joining) {
+      const {user} = await createUserWithEmailAndPassword(auth, v, pass);
+      await sendConfirm(user);
+    } else await signInWithEmailAndPassword(auth, v, pass);
+    $('lPass').value = '';
+    toast('ltoast', '');
   } catch (err) {
-    console.error(err);
-    toast('ltoast', "Couldn't send the link. Check the address and try again.", null, true);
+    if (err?.code === 'auth/email-already-in-use') setMode(false);
+    authFail('ltoast', err);
   } finally { $('lSend').disabled = false; }
 });
 
+$('lForgot').onclick = async () => {
+  const v = typedEmail();
+  if (!v) return;
+  $('lForgot').disabled = true;
+  try {
+    await sendPasswordResetEmail(auth, v);
+    toast('ltoast', `If ${v} has an account, a link to set a new password is on its way. Check your junk folder too.`);
+  } catch (err) { authFail('ltoast', err); }
+  finally { $('lForgot').disabled = false; }
+};
+
+// ---- confirming the address (the database only opens for confirmed addresses) ----
+async function sendConfirm(user) {
+  $('vAgain').disabled = true;
+  try {
+    await sendEmailVerification(user);
+    toast('vtoast', 'Confirmation email sent.');
+  } catch (err) { authFail('vtoast', err); }
+  finally { setTimeout(() => { $('vAgain').disabled = false; }, 30000); }
+}
+let checking = false;
+async function checkConfirmed(asked) {
+  const u = auth.currentUser;
+  if (!u || $('verify').hidden || checking) return;
+  checking = true;
+  try {
+    await u.reload();
+    if (u.emailVerified) {
+      await u.getIdToken(true); // the database reads "confirmed" from this token
+      if (auth.currentUser === u && !$('verify').hidden) { enter(u); burstFrom($('editor'), 60); }
+    } else if (asked) toast('vtoast', 'Not confirmed yet. Open the link in the email, then try again.', null, true);
+  } catch (err) { if (asked) authFail('vtoast', err); }
+  finally { checking = false; }
+}
+$('vDone').onclick = () => checkConfirmed(true);
+$('vAgain').onclick = () => auth.currentUser && sendConfirm(auth.currentUser);
+$('vOther').onclick = () => signOut(auth);
+setInterval(() => { if (!document.hidden) checkConfirmed(); }, 5000);
+addEventListener('focus', () => checkConfirmed());
+
 $('out').onclick = () => signOut(auth);
 
-if (isSignInWithEmailLink(auth, location.href)) {
-  const saved = store.get('ssEmail');
-  const finish = async email => {
-    try {
-      await signInWithEmailLink(auth, email, location.href);
-      store.set('ssEmail', null);
-      history.replaceState(null, '', location.pathname);
-    } catch (err) {
-      console.error(err);
-      toast('ltoast', 'That sign-in link has expired or was already used. Request a new one.', null, true);
-    }
-  };
-  if (saved) finish(saved);
-  else {
-    finishLink = finish;
-    $('lSend').textContent = 'Finish signing in';
-    toast('ltoast', 'You opened the link on a different device: enter your email and press the button to finish signing in.');
-  }
+// someone opening one of the old emailed sign-in links
+if (/[?&]mode=signIn(&|$)/.test(location.search)) {
+  history.replaceState(null, '', location.pathname);
+  setMode(true);
+  toast('ltoast', 'The board now uses passwords instead of emailed links. Create your account below.');
 }
 
-onAuthStateChanged(auth, async u => {
+onAuthStateChanged(auth, enter);
+
+async function enter(u) {
   if (unsub) { unsub(); unsub = null; }
   if (dlg.open) { P.snap(); P.t = 0; P.snap(); afterP(); }
   rows = {}; ready = false; fieldsLoaded = false; editing = null;
@@ -818,18 +909,28 @@ onAuthStateChanged(auth, async u => {
     toast('ltoast', `Only @${DOMAIN} accounts can join this board.`, null, true);
     return;
   }
-  me = u;
+  const waiting = !!u && !u.emailVerified;
+  me = waiting ? null : u;
   $('login').hidden = !!u;
-  $('editor').hidden = !u;
+  $('verify').hidden = !waiting;
+  $('editor').hidden = !me;
   $('out').hidden = !u;
   $('whoami').textContent = u ? 'Signed in as ' + u.email : 'Not signed in';
-  if (!u) {
+  if (waiting) $('vEmail').textContent = u.email;
+  else toast('vtoast', '');
+  if (!me) {
     renderBoard([]);
     setStat('sPeople', null); setStat('sWishes', null);
+    if (waiting) { checkConfirmed(); return setEmpty('Almost there', 'Confirm your email address to see the board.'); }
     return setEmpty('Sign in to see the board', `The gift tags are only visible to @${DOMAIN} colleagues.`);
   }
+  store.set('ssMember', '1');
+  setMode(false);
   setEmpty('Unwrapping the board…', 'One moment.');
   toast('toast', 'Connecting to the board…');
+  // Confirmed in another tab: the saved token can still say "unconfirmed", and the database would refuse it
+  try { if (!(await u.getIdTokenResult()).claims.email_verified) await u.getIdToken(true); } catch (err) { console.error(err); }
+  if (me !== u) return;
   const slow = setTimeout(() => { if (!ready && me === u) dbProblem({code: 'timeout'}); }, 10000);
   unsub = onSnapshot(collection(db, 'wishes'), {includeMetadataChanges: true}, snap => {
     const next = {};
@@ -854,7 +955,7 @@ onAuthStateChanged(auth, async u => {
     clearTimeout(slow);
     dbProblem(err);
   });
-});
+}
 
 function dbProblem(err) {
   const code = err?.code || '', msg = String(err?.message || '');
