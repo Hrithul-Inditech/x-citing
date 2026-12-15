@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-citing Carnival Secret Santa</title>
+<meta name="description" content="Secret Santa wishlist board for the X-citing Carnival on 26 December: pin your gift tag and see what your colleagues would love to unwrap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.4 6.9H22l-6 4.4 2.3 7.1L12 16l-6.3 4.4L8 13.3 2 8.9h7.6z' fill='%23e9c46a'/%3E%3C/svg%3E">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+:root{color-scheme:dark;--bg:#5a0f1f;--deep:#3d0914;--wine:#7a1a2e;--gold:#e9c46a;--gold2:#f6e3a1;--gold3:#b8893a;--paper:#fbf1d6;--paper2:#f1dfae;--ink:#fbeff0;--tagink:#4a0c19;--green:#1f4a33;--green2:#2f6b4a;--muted:#e7c9cf;
+ --shape:polygon(30px 0,calc(100% - 30px) 0,100% 30px,100% 100%,0 100%,0 30px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+html:has(dialog[open]){overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;
+ background-image:radial-gradient(circle at 20% 10%,rgba(233,196,106,.10),transparent 40%),radial-gradient(circle at 85% 30%,rgba(233,196,106,.08),transparent 35%),
+ radial-gradient(1.5px 1.5px at 12% 22%,#f6e3a1 50%,transparent 51%),radial-gradient(1px 1px at 33% 64%,#f6e3a1 50%,transparent 51%),radial-gradient(1.5px 1.5px at 71% 18%,#f6e3a1 50%,transparent 51%),radial-gradient(1px 1px at 88% 72%,#f6e3a1 50%,transparent 51%),radial-gradient(1px 1px at 52% 40%,#f6e3a1 50%,transparent 51%);
+ background-size:auto,auto,340px 340px,260px 260px,420px 420px,300px 300px,220px 220px;background-attachment:fixed}
+a{color:var(--gold2)}
+button,input,select,textarea{font:inherit}
+[hidden]{display:none!important}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+
+/* translucent nav: content scrolls underneath */
+nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:10px max(5vw,16px);
+ background:rgba(61,9,20,.72);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid rgba(233,196,106,.28)}
+@media (prefers-reduced-transparency:reduce){nav{background:var(--deep);backdrop-filter:none}}
+nav b{font-family:Cinzel,Georgia,serif;color:var(--gold);font-size:18px;display:flex;align-items:center;gap:10px}
+#sound{min-height:40px;width:40px;padding:0;order:3}
+#sound svg{width:20px;height:20px}
+#sound.off .on,#sound:not(.off) .mute{display:none}
+nav .me{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+
+header{position:relative;overflow:hidden}
+header,main,footer{position:relative;z-index:1}
+/* garland is drawn at the real screen width, 1 SVG unit = 1px, so strings always meet the rope */
+.garland{display:block;width:100%;height:170px;overflow:visible;margin-bottom:-24px}
+/* stays above the tree's canvas, but only the baubles catch the pointer */
+.garland{position:relative;z-index:2;pointer-events:none}
+.garland .bb{cursor:pointer;pointer-events:auto}
+.hero>div:first-child{position:relative;z-index:1}
+/* page-wide falling snow, behind the content */
+#snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(20px,3vw,40px);align-items:center;padding-top:0}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+h1{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:clamp(34px,5.2vw,52px);line-height:1.05;letter-spacing:-.01em;margin:0 0 14px;
+ background:linear-gradient(100deg,#b8893a 0%,#f6e3a1 30%,#e9c46a 50%,#fff6d6 62%,#c9973f 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:var(--gold);animation:sheen 7s ease-in-out infinite}
+@keyframes sheen{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
+.lead{max-width:56ch;color:var(--muted);margin:0 0 22px;font-size:17px}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin:0}
+.stats div{display:flex;flex-direction:column}
+.stats strong{font-family:Cinzel,Georgia,serif;font-size:38px;line-height:1;color:var(--gold2);font-variant-numeric:tabular-nums}
+.stats small{color:var(--muted);font-size:14px}
+
+/* 3D scene */
+/* borderless, bleeds off the right edge of the screen */
+.scene{position:relative;height:clamp(380px,44vw,580px);touch-action:pan-y;
+ margin-right:calc(-1 * (max(0px,(100vw - 1240px) / 2) + max(5vw,16px,env(safe-area-inset-right,0px))));
+ background:radial-gradient(ellipse 34% 44% at var(--cx,80%) 50%,rgba(233,196,106,.2),rgba(233,196,106,.06) 55%,rgba(233,196,106,0) 100%)}
+.scene canvas{position:absolute;left:0;bottom:calc(-1*var(--extb,0px));display:block;width:100%;height:calc(100% + var(--ext,0px) + var(--extb,0px));cursor:grab;opacity:0;transition:opacity .9s ease}
+.scene.ready canvas{opacity:1}
+.scene.grab canvas{cursor:grabbing}
+.scene .fallback{position:absolute;top:10%;right:-12%;height:80%;width:auto;transition:opacity .5s}
+.scene.ready .fallback{opacity:0;pointer-events:none}
+.scene.off canvas{display:none}
+@media(max-width:820px){.scene{height:360px}}
+.event{margin:0 0 10px;font-family:Cinzel,Georgia,serif;font-weight:600;font-size:clamp(18px,2.2vw,22px);color:var(--gold2)}
+.event span{color:var(--muted);font-family:"Nunito Sans",system-ui,sans-serif;font-weight:600;font-size:.8em}
+
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:linear-gradient(160deg,var(--green) 0%,#173a28 100%);border:1px solid rgba(233,196,106,.45);border-radius:20px;padding:22px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(246,227,161,.18);position:sticky;top:80px}
+@media(max-width:900px){.panel{position:static}}
+.panel h2,.boardhead h2{font-family:Cinzel,Georgia,serif;font-weight:600;font-size:24px;line-height:1.1;margin:0 0 4px;color:var(--gold2)}
+.panel p.sub{margin:0 0 16px;color:#cfe3d6;font-size:15px}
+label{display:block;font-size:14px;font-weight:600;color:#e6f0ea;margin:12px 0 6px}
+input,textarea,select{width:100%;font-size:16px;color:var(--tagink);background:var(--paper);border:1px solid var(--gold3);border-radius:10px;padding:11px 12px;min-height:44px;transition:box-shadow .15s,border-color .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(233,196,106,.25)}
+textarea{resize:vertical;min-height:70px}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.check{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600;color:#e6f0ea;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;min-height:0;accent-color:var(--gold)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--gold3);background:linear-gradient(180deg,#f6e3a1,#d9aa52);color:#3d0914;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ transition:transform .25s cubic-bezier(.2,.9,.3,1.3),filter .15s;-webkit-tap-highlight-color:transparent}
+.btn:hover{filter:brightness(1.07)}
+.btn:active{transform:scale(.96);transition:transform 80ms ease-out}
+.btn.ghost{background:transparent;color:var(--gold2)}
+.btn.small{min-height:40px;padding:6px 14px;font-size:14px}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.suffix{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--paper);border:1px solid var(--gold3);border-radius:10px}
+.suffix input{border:0;background:transparent;box-shadow:none}
+.suffix:focus-within{box-shadow:0 0 0 4px rgba(233,196,106,.25)}
+.suffix span{padding:0 12px;color:#7a3a46;font-weight:700;font-size:15px}
+.mine{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
+.mine li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:rgba(0,0,0,.18);border:1px solid rgba(233,196,106,.25);border-radius:12px;padding:8px 8px 8px 12px;overflow:hidden}
+.mine li.in{animation:liIn .5s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes liIn{from{opacity:0;transform:translateY(-10px) scale(.96)}}
+.mine li span{overflow-wrap:anywhere;font-size:15px}
+.mine li em{font-style:normal;color:var(--gold);margin-right:4px}
+.ic{display:flex;gap:2px}
+.ic button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--gold2);border-radius:10px;cursor:pointer;font-size:14px;font-weight:700;transition:background .15s,transform .2s}
+.ic button:hover{background:rgba(246,227,161,.12)}
+.ic button:active{transform:scale(.9)}
+.ic button:disabled{opacity:.3;cursor:default}
+.toast{margin-top:12px;font-size:14px;color:var(--gold2);min-height:1.4em}
+.toast.pop{animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:translateY(4px)}}
+.toast.err{color:#ffc4cc}
+.toast button{background:none;border:0;color:var(--gold);text-decoration:underline;font-weight:800;cursor:pointer;min-height:32px}
+
+.boardhead{display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.boardhead p{margin:0;color:var(--muted);font-size:15px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#q{width:240px;max-width:100%;background:var(--deep);color:var(--ink);border-color:rgba(233,196,106,.5)}
+#q::placeholder{color:#c8a3aa}
+
+/* hanging gift tags */
+.board{columns:3 270px;column-gap:24px}
+.tagw{break-inside:avoid;display:inline-block;width:100%;margin:34px 0 10px;position:relative}
+.swing{position:relative;transform-origin:50% -26px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.swing::before{content:"";position:absolute;left:50%;top:-30px;width:2px;height:46px;margin-left:-1px;background:linear-gradient(var(--green2),#3f8a5f);border-radius:2px;z-index:2}
+.swing::after{content:"";position:absolute;left:50%;top:-36px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6d6,#e9c46a 45%,#8f6420);z-index:3}
+.sh{position:absolute;inset:0;transform:translate(7px,12px);background:rgba(25,2,8,.4);clip-path:var(--shape);transition:background .2s,transform .2s}
+.tagw.hl .sh{background:rgba(246,227,161,.95);transform:translate(0,0) scale(1.045)}
+.tag{position:relative;background:linear-gradient(170deg,var(--paper) 0%,var(--paper2) 100%);color:var(--tagink);border-radius:0 0 14px 14px;padding:34px 18px 18px;clip-path:var(--shape)}
+.tag::before{content:"";position:absolute;left:50%;top:12px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 3px var(--gold3)}
+.tag.you{background:linear-gradient(170deg,#fff6d6 0%,#f3d98d 100%)}
+.tag.glow{animation:glow 1.2s ease}
+@keyframes glow{30%{background:linear-gradient(170deg,#fffbe8 0%,#f9e6a8 100%)}}
+.who{display:flex;align-items:center;gap:10px;margin:4px 0 10px;border-bottom:1px dashed rgba(74,12,25,.35);padding-bottom:10px}
+.av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--wine);color:var(--gold2);font-weight:800;font-size:14px;border:2px solid var(--gold3)}
+.who h3{margin:0;font-family:Cinzel,Georgia,serif;font-size:18px;line-height:1.15;overflow-wrap:anywhere}
+.who .open{all:unset;cursor:pointer;border-radius:4px}
+.who .open:focus-visible{outline:3px solid var(--wine);outline-offset:3px}
+.who small{display:block;font-size:13px;color:#7a3a46}
+.tag ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.tag li{padding-left:22px;position:relative;overflow-wrap:anywhere}
+.tag li::before{content:"";position:absolute;left:2px;top:.45em;width:10px;height:10px;background:var(--wine);transform:rotate(45deg);border-radius:2px}
+.tag li.top::before{background:var(--gold3);box-shadow:0 0 0 2px #fff6d6,0 0 0 3px var(--gold3)}
+.tag li b{font-weight:800}
+.tag li .meta{display:block;font-size:13px;color:#6b2a37}
+.tag li a{color:var(--wine);font-weight:700;font-size:13px}
+.pill{display:inline-block;font-size:13px;font-weight:800;color:var(--green);background:rgba(31,74,51,.12);border-radius:999px;padding:0 8px;margin-left:6px}
+.hints{margin:12px 0 0;padding:10px 12px;background:rgba(31,74,51,.10);border-left:3px solid var(--green2);border-radius:6px;font-size:14px;color:#2a3a2f;overflow-wrap:anywhere}
+.empty{border:2px dashed rgba(233,196,106,.45);border-radius:18px;padding:40px 24px;text-align:center;color:var(--muted);margin-top:24px}
+.empty svg{width:120px;height:auto;margin-bottom:10px}
+.empty strong{display:block;font-family:Cinzel,Georgia,serif;color:var(--gold2);font-size:22px;margin-bottom:4px}
+
+/* focused tag view */
+dialog#dlg{padding:0;margin:0;border:0;background:transparent;width:100vw;height:100vh;max-width:none;max-height:none;overflow:hidden;color:inherit}
+dialog#dlg::backdrop{background:transparent}
+.scrim{position:absolute;inset:0;background:rgba(28,3,10,.78);opacity:0}
+.big{position:fixed;transform-origin:0 0;will-change:transform}
+.big .tag{font-size:17px;padding:44px 26px 26px}
+.big .who h3{font-size:24px}
+.big .av{width:48px;height:48px;font-size:17px}
+.big .tag li .meta,.big .tag li a{font-size:14px}
+.dbar{position:fixed;top:14px;right:max(14px,env(safe-area-inset-right,0px));display:flex;flex-direction:row-reverse;gap:8px;z-index:2;opacity:0}
+
+footer{background:var(--deep);border-top:1px solid rgba(233,196,106,.35);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.tw{position:absolute;width:10px;height:10px;pointer-events:none;background:radial-gradient(circle,#fff8dc 0 20%,transparent 22%),linear-gradient(90deg,transparent 45%,#f6e3a1 45% 55%,transparent 55%),linear-gradient(0deg,transparent 45%,#f6e3a1 45% 55%,transparent 55%);animation:tw 3.2s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.1)}}
+#fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+/* Santa peeks in from a screen edge; only his own oval catches taps */
+.santa{position:fixed;z-index:40;pointer-events:none}
+.santa.left{left:0}.santa.right{right:0}
+.santa canvas{display:block}
+.santa button{all:unset;position:absolute;top:10%;width:70%;height:72%;border-radius:50%;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.santa.left button{left:0}.santa.right button{right:0}
+.santa p{position:absolute;top:30%;margin:0;width:max-content;max-width:min(250px,var(--room));padding:12px 16px;border-radius:16px;background:linear-gradient(170deg,var(--paper),var(--paper2));color:var(--tagink);font-weight:700;font-size:16px;line-height:1.35;box-shadow:0 10px 26px rgba(20,0,6,.45);opacity:0;transform:scale(.7);transition:transform .32s cubic-bezier(.2,.9,.3,1.35),opacity .18s}
+.santa.left p{left:88%;transform-origin:0 60%}.santa.right p{right:88%;transform-origin:100% 60%}
+.santa p::before{content:"";position:absolute;top:calc(50% - 8px);border:8px solid transparent}
+.santa.left p::before{left:-14px;border-right-color:var(--paper)}.santa.right p::before{right:-14px;border-left-color:var(--paper2)}
+.santa p.show{opacity:1;transform:none}
+@media(max-width:820px){nav .me{order:4;width:100%;margin:0}.santa p{font-size:15px;padding:10px 13px}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.tw,h1{animation:none}.tw{opacity:.6}.mine li.in,.toast.pop,.tag.glow{animation:none}.btn,.btn:active{transition:none;transform:none}.santa p{transform:none;transition:opacity .2s}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<nav>
+ <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 6.9H22l-6 4.4 2.3 7.1L12 16l-6.3 4.4L8 13.3 2 8.9h7.6z" fill="#e9c46a"/></svg>X-citing Carnival</b>
+ <div class="me"><span id="whoami">Loading…</span><button class="btn ghost small" id="out" type="button" hidden>Sign out</button></div>
+ <button class="btn ghost" id="sound" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+</nav>
+
+<header>
+ <svg class="garland" id="garland" viewBox="0 0 1200 170" aria-hidden="true">
+  <defs>
+   <radialGradient id="bg1" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff6d6"/><stop offset=".45" stop-color="#e9c46a"/><stop offset="1" stop-color="#8f6420"/></radialGradient>
+   <radialGradient id="br1" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#d4566e"/><stop offset=".5" stop-color="#8a1730"/><stop offset="1" stop-color="#3d0914"/></radialGradient>
+   <radialGradient id="bgr" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#5fa37c"/><stop offset=".5" stop-color="#1f4a33"/><stop offset="1" stop-color="#0e2618"/></radialGradient>
+   <g id="leaf"><path d="M0 0c10-6 22-4 30 4-6 2-8 8-4 12-8-2-12 2-12 8-6-6-14-6-14-6 2-6-2-12 0-18z" fill="#1f4a33"/><path d="M2 2 C10 6 18 10 24 18" stroke="#2f6b4a" stroke-width="1.5" fill="none"/></g>
+  </defs>
+  <g id="orn"></g>
+ </svg>
+ <div class="band wrap hero">
+  <div>
+   <p class="event">X-citing Carnival <span>· 26 December</span></p>
+   <h1>Our Secret Santa wishlist board</h1>
+   <p class="lead">Pin your gift tag to the board: add a few things you'd love to unwrap, plus a hint or two. Your Secret Santa browses the tags and picks something from yours to bring to the carnival.</p>
+   <div class="stats" aria-live="polite">
+    <div><strong id="sPeople">–</strong><small>colleagues pinned</small></div>
+    <div><strong id="sWishes">–</strong><small>wishes on the board</small></div>
+    <div><strong id="sDays">–</strong><small id="sDaysL">days to the carnival</small></div>
+   </div>
+  </div>
+  <div class="scene" id="scene">
+   <svg class="fallback" viewBox="0 0 100 130" aria-hidden="true"><path d="M50 8 18 60h12L12 92h18L6 122h88L70 92h18L70 60h12z" fill="#1f4a33"/><rect x="44" y="120" width="12" height="8" fill="#4a1f14"/><circle cx="38" cy="74" r="4" fill="#e9c46a"/><circle cx="62" cy="88" r="4" fill="#8a1730"/><circle cx="50" cy="52" r="3.5" fill="#8a1730"/><circle cx="30" cy="106" r="4.5" fill="#e9c46a"/><circle cx="70" cy="110" r="4" fill="#f6e3a1"/><path d="m50 0 2.4 6.6h7l-5.6 4.2 2.1 6.7L50 13.5l-5.9 4 2.1-6.7-5.6-4.2h7z" fill="#e9c46a"/></svg>
+  </div>
+ </div>
+</header>
+
+<main class="band wrap" style="padding-top:8px">
+ <div class="grid">
+  <section class="panel" aria-labelledby="loginTitle" id="login" hidden>
+   <h2 id="loginTitle">Sign in to join</h2>
+   <p class="sub">This board is only for colleagues with an @<span class="dom"></span> email address.</p>
+   <form id="lf" autocomplete="on">
+    <label for="lEmail">Your work email</label>
+    <div class="suffix"><input id="lEmail" name="email" autocomplete="username" inputmode="email" maxlength="64" required placeholder="first.last"><span>@<span class="dom"></span></span></div>
+    <div class="btns"><button class="btn wide" id="lSend" type="submit">Email me a sign-in link</button></div>
+   </form>
+   <div class="toast" id="ltoast" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="formTitle" id="editor" hidden>
+   <h2 id="formTitle">Your gift tag</h2>
+   <p class="sub">Only you can change your tag. Everyone signed in can read it.</p>
+   <label for="wName">Name on your tag</label>
+   <input id="wName" maxlength="60" autocomplete="name" placeholder="Your name">
+   <form id="f" autocomplete="off">
+    <label for="wTitle">What would you love?</label>
+    <input id="wTitle" maxlength="120" required placeholder="A cosy knitted scarf">
+    <label class="check" for="wTop"><input id="wTop" type="checkbox">This is my top pick</label>
+    <div class="btns">
+     <button class="btn" id="save" type="submit" disabled>Add to my tag</button>
+     <button class="btn ghost" id="cancel" type="button" hidden>Cancel edit</button>
+    </div>
+   </form>
+   <ul class="mine" id="mine"></ul>
+   <label for="wHints" style="margin-top:20px">Good to know (sizes, allergies, things you don't want)</label>
+   <textarea id="wHints" maxlength="300" placeholder="No chocolate please, I'm a size M, love anything green"></textarea>
+   <div class="btns"><button class="btn ghost" id="saveHints" type="button" disabled>Save name and hints</button></div>
+   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="boardTitle">
+   <div class="boardhead">
+    <div><h2 id="boardTitle">The board</h2><p>Tap a tag to open it. Gold diamonds mark each person's top pick.</p></div>
+    <div class="tools">
+     <label class="sr" for="q">Search names and wishes</label>
+     <input id="q" type="search" placeholder="Search names or wishes">
+     <button class="btn small" id="lucky" type="button" disabled>Surprise me</button>
+    </div>
+   </div>
+   <div id="board" class="board"></div>
+   <div id="empty" class="empty">
+    <svg viewBox="0 0 120 100" aria-hidden="true"><rect x="18" y="40" width="84" height="56" rx="4" fill="#7a1a2e"/><rect x="12" y="28" width="96" height="18" rx="3" fill="#8a1730"/><rect x="54" y="28" width="12" height="68" fill="#e9c46a"/><path d="M60 28c-14-22-34-10-22 0zM60 28c14-22 34-10 22 0z" fill="none" stroke="#e9c46a" stroke-width="6" stroke-linejoin="round"/><rect x="18" y="46" width="84" height="5" fill="#3d0914" opacity=".4"/></svg>
+    <strong id="emptyT">Unwrapping the board…</strong>
+    <span id="emptyS">One moment.</span>
+   </div>
+  </section>
+ </div>
+</main>
+
+<footer class="band" style="padding-block:20px">
+ <div class="wrap"><span>See you at the X-citing Carnival on 26 December, and keep your Secret Santa a secret.</span><span>Only signed-in @<span class="dom"></span> colleagues can see the tags.</span></div>
+</footer>
+
+<dialog id="dlg" aria-labelledby="dlgName">
+ <div class="scrim" id="scrim"></div>
+ <div class="dbar" id="dbar"><button class="btn small" id="dClose" type="button">Close</button><button class="btn ghost small" id="dCopy" type="button">Copy wishes</button></div>
+ <div class="big" id="big"><div class="sh"></div><article class="tag" id="bigTag"></article></div>
+</dialog>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script type="module" src="scene.js"></script>
+<script type="module" src="santa.js"></script>
+<script type="module">
+import config from './firebase-config.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, doc, onSnapshot, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const DOMAIN = (config.allowedDomain || 'inditechme.com').toLowerCase();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okUrl = u => typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const allowed = e => typeof e === 'string' && e.toLowerCase().endsWith('@' + DOMAIN);
+const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }};
+const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelectorAll('.dom').forEach(e => e.textContent = DOMAIN);
+
+// ================= motion toolkit =================
+// Springs in Apple's terms: damping ratio (1 = no overshoot) + response (seconds). Always retarget from the live value.
+class Spring {
+  constructor(x = 0, damping = 1, response = 0.4) { this.x = this.t = x; this.v = 0; this.k = (2 * Math.PI / response) ** 2; this.c = 4 * Math.PI * damping / response; }
+  step(dt) { const n = Math.ceil(dt / 0.004), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-this.k * (this.x - this.t) - this.c * this.v) * h; this.x += this.v * h; } }
+  done(e = 0.01) { return Math.abs(this.x - this.t) < e && Math.abs(this.v) < e * 5; }
+  snap() { this.x = this.t; this.v = 0; }
+}
+const live = new Set();
+let raf = 0, lastT = 0;
+function loop(now) {
+  const dt = Math.min(0.034, (now - lastT) / 1000 || 0.016); lastT = now;
+  for (const f of [...live]) if (f(dt) === false) live.delete(f);
+  raf = live.size ? requestAnimationFrame(loop) : 0;
+}
+function run(f) { live.add(f); if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(loop); } }
+
+// confetti burst (2D canvas, runs only while particles are alive)
+const fx = $('fx'), fc = fx.getContext('2d');
+let parts = [], fxOn = false, fxD = 1;
+const fxCols = ['#f6e3a1', '#e9c46a', '#b8893a', '#c41e3a', '#2f6b4a', '#fff6d6'];
+function confetti(x, y, n = 70) {
+  if (RM()) return;
+  fxD = Math.min(devicePixelRatio || 1, 2);
+  if (fx.width !== Math.round(innerWidth * fxD) || fx.height !== Math.round(innerHeight * fxD)) { fx.width = Math.round(innerWidth * fxD); fx.height = Math.round(innerHeight * fxD); }
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 260 + Math.random() * 520;
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, w: 5 + Math.random() * 6, h: 3 + Math.random() * 5, c: fxCols[i % fxCols.length], star: i % 5 === 0, life: 1.2 + Math.random() * 0.9});
+  }
+  if (!fxOn) { fxOn = true; run(stepFx); }
+}
+function stepFx(dt) {
+  fc.setTransform(fxD, 0, 0, fxD, 0, 0);
+  fc.clearRect(0, 0, innerWidth, innerHeight);
+  parts = parts.filter(p => (p.life -= dt) > 0);
+  for (const p of parts) {
+    p.vy += 980 * dt; p.vx *= Math.exp(-dt * 1.8); p.vy *= Math.exp(-dt * 1.2);
+    p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+    fc.save(); fc.globalAlpha = Math.min(1, p.life * 2); fc.translate(p.x, p.y); fc.rotate(p.r); fc.fillStyle = p.c;
+    if (p.star) { fc.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? 2 : 7, a = i * Math.PI / 4; fc.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } fc.fill(); }
+    else fc.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 1.3)));
+    fc.restore();
+  }
+  if (!parts.length) { fc.clearRect(0, 0, innerWidth, innerHeight); fxOn = false; return false; }
+}
+const burstFrom = (el, n) => { const r = el.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, n); };
+
+// numbers that count up with a critically damped spring
+const stat = {};
+function setStat(id, n) {
+  const el = $(id);
+  if (n == null) { el.textContent = '–'; if (stat[id]) stat[id].s.snap(); return; }
+  if (RM()) { el.textContent = n; return; }
+  let o = stat[id];
+  if (!o) { o = stat[id] = {s: new Spring(0, 1, 0.7), on: false}; }
+  o.s.t = n;
+  if (!o.on) { o.on = true; run(dt => { o.s.step(dt); el.textContent = Math.max(0, Math.round(o.s.x)); if (o.s.done(0.3)) { o.s.snap(); el.textContent = n; o.on = false; return false; } }); }
+}
+
+// ================= decorations =================
+const hdr = document.querySelector('header');
+// ---- garland: rope, holly and baubles laid out at the real screen width ----
+// Every bauble hangs from a point computed on the rope itself, and swings on its own pendulum spring.
+const gsvg = $('garland');
+const ropeY = x => 30 + 11 * Math.sin(x / 300 * Math.PI) + 5 * Math.sin(x / 110 + 1.3);
+const ropeA = x => Math.atan2(ropeY(x + 1) - ropeY(x - 1), 2) * 180 / Math.PI; // rope tilt, in degrees
+const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]; // pentatonic-ish chimes
+const G = {w: 0, items: []};
+function buildGarland() {
+  const W = Math.round(gsvg.getBoundingClientRect().width);
+  if (!W || W === G.w) return;
+  G.w = W;
+  gsvg.setAttribute('viewBox', `0 0 ${W} 170`);
+  let d = '';
+  for (let x = -12; x <= W + 12; x += 6) d += (d ? 'L' : 'M') + x + ' ' + ropeY(x).toFixed(2);
+  const n = Math.max(4, Math.round(W / 118)), gap = W / n;
+  const kinds = ['bg1', 'br1', 'bgr', 'bg1', 'br1', 'br1', 'bg1', 'bgr'], sizes = [16, 13, 12, 15, 17, 12, 14, 13], lens = [26, 44, 60, 32, 50, 36, 62, 30];
+  G.items = [];
+  let balls = '';
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(gap * (i + 0.5) + (i % 2 ? 9 : -9)), y = ropeY(x) + 3, r = sizes[i % 8], len = lens[i % 8], k = kinds[i % 8];
+    const cy = len + 6 + r;
+    const rest = (i % 2 ? 1 : -1) * (1.2 + (i % 3) * 0.6); // strings never hang perfectly straight
+    G.items.push({x, y, r, len: cy, sl: len - 5, rest, note: NOTES[(i * 3) % NOTES.length] / (r > 14 ? 2 : 1), s: new Spring(0, 0.12, 1 + len * 0.012), on: false, el: null, cords: null});
+    const cd = cordD(len - 5, rest);
+    balls += `<g class="bb" data-i="${i}" transform="translate(${x} ${y.toFixed(2)})">
+      <ellipse cx="0" cy="-3" rx="3.6" ry="10.5" fill="none" stroke="#8f6a26" stroke-width="2.6"/>
+      <ellipse cx="0" cy="-3" rx="3.6" ry="10.5" fill="none" stroke="#f0cf7e" stroke-width="1.2" stroke-dasharray="1.6 2.2"/>
+      <path class="cord" d="${cd}" fill="none" stroke="#8f6a26" stroke-width="2.4" stroke-linecap="round"/>
+      <path class="cord" d="${cd}" fill="none" stroke="#f0cf7e" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.6 2.2"/>
+      <circle cx="0" cy="${len - 3}" r="2.7" fill="none" stroke="#c9a04a" stroke-width="1.5"/>
+      <rect x="-5" y="${len - 1}" width="10" height="7" rx="1.5" fill="#b8893a"/>
+      <circle class="ball" cx="0" cy="${cy}" r="${r}" fill="url(#${k})"/>
+      <ellipse cx="${-r * .35}" cy="${cy - r * .4}" rx="${r * .26}" ry="${r * .16}" fill="#fff" opacity=".55"/>
+      <circle cx="0" cy="${cy}" r="${r + 9}" fill="transparent"/></g>`;
+  }
+  let holly = '';
+  for (let i = 0; i <= n; i += 2) {
+    const x = Math.round(gap * i + (i % 4 ? 0 : 20)), y = ropeY(x);
+    holly += `<g transform="translate(${x} ${y.toFixed(2)}) rotate(${ropeA(x).toFixed(1)}) scale(1.3)">
+      <use href="#leaf" transform="translate(2 -3) rotate(-22)"/><use href="#leaf" transform="translate(-2 -3) scale(-1 1) rotate(-22)"/>
+      <circle cx="-4" cy="1" r="4.5" fill="#a3122e"/><circle cx="4" cy="3" r="4" fill="#c41e3a"/><circle cx="0" cy="-3" r="3.6" fill="#b3172f"/></g>`;
+  }
+  $('orn').innerHTML = `${balls}<path d="${d}" fill="none" stroke="#1a3f2b" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#2f6b4a" stroke-width="5" stroke-linecap="round" transform="translate(0 -3)" opacity=".55"/>
+    <path d="${d}" fill="none" stroke="#e9c46a" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round"/>
+    ${holly}`; // baubles sit behind the rope, so each tie wraps around its back
+  $('orn').querySelectorAll('.bb').forEach(el => { const b = G.items[+el.dataset.i]; b.el = el; b.cords = el.querySelectorAll('.cord'); });
+}
+// a twine cord from the rope tie to the cap ring; `bend` bows its middle sideways (px)
+function cordD(L, bend) { return `M0 6 Q${(bend * 2).toFixed(2)} ${(L / 2 + 3).toFixed(1)} 0 ${L}`; }
+// soft limit: small swings are untouched, big ones ease off toward ±38° instead of flipping sideways
+function swingAngle(b) { return 38 * Math.tanh(b.s.x / 38); }
+function swingBauble(b) {
+  if (b.on) return; b.on = true;
+  run(dt => {
+    b.s.step(dt);
+    // the cord trails the bauble: it bows against the direction of swing, more the faster it moves
+    const bend = b.rest + Math.max(-9, Math.min(9, b.s.v * 0.03));
+    const cd = cordD(b.sl, bend);
+    b.cords.forEach(c => c.setAttribute('d', cd));
+    b.el.setAttribute('transform', `translate(${b.x} ${b.y.toFixed(2)}) rotate(${swingAngle(b).toFixed(2)})`);
+    if (b.s.done(0.05)) {
+      b.s.snap(); b.on = false;
+      const rd = cordD(b.sl, b.rest); b.cords.forEach(c => c.setAttribute('d', rd));
+      b.el.setAttribute('transform', `translate(${b.x} ${b.y.toFixed(2)})`);
+      return false;
+    }
+  });
+}
+// brushing through the garland pushes the baubles you pass (in the direction you move)
+hdr.addEventListener('pointermove', e => {
+  if (RM() || !G.items.length) return;
+  const r = gsvg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (py > 200) return;
+  for (const b of G.items) {
+    const a = swingAngle(b) * Math.PI / 180, bx = b.x - Math.sin(a) * b.len, by = b.y + Math.cos(a) * b.len;
+    if (Math.hypot(px - bx, py - by) < b.r + 16 && e.movementX) {
+      b.s.v = Math.max(-150, Math.min(150, b.s.v - e.movementX * 3));
+      swingBauble(b);
+    }
+  }
+});
+// clicking a bauble rings it: a bigger swing, a chime and a puff of confetti
+let actx = null;
+function chime(f) {
+  if (document.documentElement.dataset.sound === 'off') return; // the sound button in the top bar
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    [[1, 0.13, 1.6], [2.76, 0.05, 0.7], [5.4, 0.025, 0.35]].forEach(([m, v, d]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.05);
+    });
+  } catch {}
+}
+gsvg.addEventListener('click', e => {
+  const el = e.target.closest('.bb'); if (!el) return;
+  const b = G.items[+el.dataset.i];
+  chime(b.note);
+  const ball = el.querySelector('.ball').getBoundingClientRect();
+  confetti(ball.left + ball.width / 2, ball.top + ball.height / 2, 26);
+  if (!RM()) { b.s.v = Math.max(-170, Math.min(170, b.s.v + (b.s.v >= 0 ? 1 : -1) * 150)); swingBauble(b); }
+});
+const garlandSizer = new ResizeObserver(buildGarland);
+garlandSizer.observe(gsvg);
+buildGarland();
+
+// ---- page-wide snow: soft gold and white flakes drifting behind the content; the pointer stirs them ----
+{
+  const cv = $('snow'), cx = cv.getContext('2d');
+  const sprite = rgb => {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.3, `rgba(${rgb},.6)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c;
+  };
+  const sprites = [sprite('255,248,228'), sprite('255,248,228'), sprite('246,214,130')];
+  let flakes = [], W = 0, H = 0, D = 1, on = false, last = 0, mx = -999, my = -999, mvx = 0, mvy = 0;
+  const flake = top => {
+    const r = 0.7 + Math.random() ** 2 * 2.6;
+    return {x: Math.random() * W, y: top ? -10 - Math.random() * 40 : Math.random() * H, r, vy: 16 + r * 13 + Math.random() * 10, ph: Math.random() * 6.3, sw: 8 + Math.random() * 22, a: 0.35 + Math.random() * 0.55, s: sprites[Math.floor(Math.random() * 3)], px: 0, py: 0};
+  };
+  function size() {
+    D = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+    const want = Math.round(Math.min(170, W * H / 7500));
+    while (flakes.length < want) flakes.push(flake(false));
+    flakes.length = want;
+    if (RM()) draw();
+  }
+  function draw() {
+    cx.setTransform(D, 0, 0, D, 0, 0); cx.clearRect(0, 0, W, H);
+    for (const f of flakes) { const R = f.r * 3; cx.globalAlpha = f.a; cx.drawImage(f.s, f.x - R, f.y - R, R * 2, R * 2); }
+    cx.globalAlpha = 1;
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+    mvx *= Math.exp(-dt * 6); mvy *= Math.exp(-dt * 6);
+    for (const f of flakes) {
+      f.ph += dt * (0.5 + f.r * 0.12);
+      const dx = f.x - mx, dy = f.y - my, d2 = dx * dx + dy * dy;
+      if (d2 < 11000) { const d = Math.sqrt(d2) || 1, k = 1 - d / 105; f.px += (dx / d * 260 + mvx * 0.5) * k * dt * 4; f.py += (dy / d * 200 + mvy * 0.5) * k * dt * 4; }
+      f.px *= Math.exp(-dt * 2.2); f.py *= Math.exp(-dt * 2.2);
+      f.x += (Math.sin(f.ph) * f.sw * 0.6 + f.px) * dt;
+      f.y += (f.vy + f.py) * dt;
+      if (f.y > H + 12) Object.assign(f, flake(true));
+      if (f.x < -12) f.x += W + 24; else if (f.x > W + 12) f.x -= W + 24;
+    }
+    draw();
+    if (!document.hidden && !RM()) requestAnimationFrame(frame); else on = false;
+  }
+  function start() { if (on || document.hidden || RM()) return; on = true; last = performance.now(); requestAnimationFrame(frame); }
+  addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; mvx = e.movementX * 30; mvy = e.movementY * 30; }, {passive: true});
+  document.addEventListener('pointerleave', () => { mx = my = -999; });
+  addEventListener('resize', size);
+  document.addEventListener('visibilitychange', start);
+  size(); start();
+}
+for (let i = 0; i < 12; i++) {
+  const s = document.createElement('i');
+  s.className = 'tw';
+  const sz = 6 + Math.random() * 10;
+  Object.assign(s.style, {left: Math.random() * 50 + '%', top: 20 + Math.random() * 75 + '%', width: sz + 'px', height: sz + 'px', animationDelay: (Math.random() * 3).toFixed(2) + 's'});
+  hdr.appendChild(s);
+}
+{
+  // X-citing Carnival: 26 December (local date)
+  const now = new Date(), y = now.getMonth() === 11 && now.getDate() > 26 ? now.getFullYear() + 1 : now.getFullYear();
+  const d = Math.round((new Date(y, 11, 26) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  setStat('sDays', d);
+  $('sDaysL').textContent = d === 0 ? "It's carnival day!" : d === 1 ? 'day to the carnival' : 'days to the carnival';
+}
+
+function setEmpty(t, s) { $('emptyT').textContent = t; $('emptyS').textContent = s; $('empty').hidden = false; }
+function toast(el, msg, undo, err) {
+  const t = $(el);
+  t.textContent = msg;
+  t.classList.toggle('err', !!err);
+  t.classList.remove('pop'); void t.offsetWidth; if (msg) t.classList.add('pop');
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = undo; t.append(' ', b); }
+}
+
+// ================= board: keyed tags with springs =================
+const board = $('board');
+const els = new Map(); // id -> {w, sw, tag, sig, rest, rx, ry, rz, s, on}
+let me = null, rows = {}, ready = false;
+
+const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+const restOf = id => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 7) - 3) * 0.6; };
+const sortItems = items => [...(items || [])].sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0));
+
+function tagHTML(p, big) {
+  const items = sortItems(p.items);
+  const name = esc(p.label);
+  return `<div class="who"><div class="av" aria-hidden="true">${esc(initials(p.name))}</div>
+   <div>${big ? `<h3 id="dlgName">${name}</h3>` : `<h3><button class="open" type="button" aria-haspopup="dialog">${name}</button></h3>`}<small>${items.length} ${items.length === 1 ? 'wish' : 'wishes'}</small></div></div>
+   ${items.length ? `<ul>${items.map(it => `<li class="${it.top ? 'top' : ''}"><b>${esc(it.title)}</b>${it.price ? `<span class="pill">${esc(it.price)}</span>` : ''}
+     ${it.note || okUrl(it.link) ? `<span class="meta">${esc(it.note || '')}${it.note && okUrl(it.link) ? ' · ' : ''}${okUrl(it.link) ? `<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">View item</a>` : ''}</span>` : ''}</li>`).join('')}</ul>` : ''}
+   ${p.hints ? `<p class="hints">${esc(p.hints)}</p>` : ''}`;
+}
+
+function makeTag(id) {
+  const w = document.createElement('div'); w.className = 'tagw'; w.dataset.id = id;
+  const sw = document.createElement('div'); sw.className = 'swing';
+  const sh = document.createElement('div'); sh.className = 'sh';
+  const tag = document.createElement('article'); tag.className = 'tag';
+  sw.append(sh, tag); w.append(sw);
+  const o = {id, w, sw, tag, sig: '', rest: restOf(id), rx: new Spring(0, 1, 0.35), ry: new Spring(0, 1, 0.35), rz: new Spring(0, 0.32, 1.05), s: new Spring(1, 1, 0.2), on: false};
+  applyTag(o);
+  return o;
+}
+function applyTag(o) { o.sw.style.transform = `perspective(900px) rotateZ(${(o.rest + o.rz.x).toFixed(3)}deg) rotateX(${o.rx.x.toFixed(3)}deg) rotateY(${o.ry.x.toFixed(3)}deg) scale(${o.s.x.toFixed(4)})`; }
+function wakeTag(o) {
+  if (o.on) return; o.on = true;
+  const sp = [o.rx, o.ry, o.rz, o.s];
+  run(dt => { for (const s of sp) s.step(dt); applyTag(o); if (sp.every(s => s.done())) { sp.forEach(s => s.snap()); applyTag(o); o.on = false; return false; } });
+}
+
+function renderBoard(list) {
+  const calm = RM();
+  const first = new Map();
+  if (!calm) for (const [id, o] of els) first.set(id, o.w.getBoundingClientRect());
+  const keep = new Set();
+  let fresh = 0;
+  list.forEach((p, i) => {
+    let o = els.get(p.id), isNew = false;
+    if (!o) { o = makeTag(p.id); els.set(p.id, o); isNew = true; }
+    const sig = tagHTML(p);
+    if (o.sig !== sig) {
+      const changed = !!o.sig;
+      o.tag.innerHTML = sig; o.sig = sig;
+      o.tag.classList.toggle('you', p.id === me?.uid);
+      if (changed && !calm) { o.tag.classList.remove('glow'); void o.tag.offsetWidth; o.tag.classList.add('glow'); o.rz.v += 40; wakeTag(o); }
+      if (openId === p.id && dlg.open) { bigTag.innerHTML = tagHTML(p, true); bigTag.className = o.tag.className.replace(' glow', ''); if (P.t === 1 && !pOn) { measure(); applyP(); } }
+    }
+    if (board.children[i] !== o.w) board.insertBefore(o.w, board.children[i] || null);
+    keep.add(p.id);
+    if (isNew) {
+      if (calm) { o.w.animate([{opacity: 0}, {opacity: 1}], {duration: 200}); }
+      else {
+        const delay = Math.min(fresh++, 12) * 60;
+        o.w.animate([{opacity: 0, transform: 'translateY(-56px)'}, {opacity: 1, transform: 'none'}], {duration: 700, delay, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'backwards'});
+        setTimeout(() => { o.rz.v += (Math.random() < .5 ? -1 : 1) * (38 + Math.random() * 22); wakeTag(o); }, delay + 260);
+      }
+    }
+  });
+  for (const [id, o] of els) if (!keep.has(id)) { o.w.remove(); els.delete(id); }
+  if (calm) return;
+  // FLIP: start each moved tag from where it was on screen
+  for (const [id, r0] of first) {
+    const o = els.get(id); if (!o) continue;
+    const r1 = o.w.getBoundingClientRect(), dx = r0.left - r1.left, dy = r0.top - r1.top;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+      o.w.getAnimations().forEach(a => a.cancel());
+      o.w.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], {duration: 560, easing: 'cubic-bezier(.2,.85,.25,1)'});
+    }
+  }
+}
+
+// hover tilt + swing: pointer position drives the springs, pointer speed pushes the swing
+let hoverO = null;
+board.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || RM()) return;
+  const w = e.target.closest('.tagw'); const o = w && els.get(w.dataset.id);
+  if (hoverO && hoverO !== o) settle(hoverO);
+  hoverO = o || null;
+  if (!o) return;
+  const r = o.w.getBoundingClientRect();
+  const nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+  o.ry.t = nx * 14; o.rx.t = -ny * 9;
+  o.rz.v = Math.max(-70, Math.min(70, o.rz.v + e.movementX * 0.45));
+  wakeTag(o);
+});
+board.addEventListener('pointerleave', () => { if (hoverO) settle(hoverO); hoverO = null; });
+function settle(o) { o.rx.t = o.ry.t = 0; o.s.t = 1; wakeTag(o); }
+board.addEventListener('pointerdown', e => {
+  const w = e.target.closest('.tagw'); const o = w && els.get(w.dataset.id);
+  if (!o || e.target.closest('a') || RM()) return;
+  o.s.t = 0.965; wakeTag(o); // instant press feedback
+  const up = () => { o.s.t = 1; wakeTag(o); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+board.addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  const w = e.target.closest('.tagw');
+  if (w) openTag(w.dataset.id);
+});
+
+// ================= focused tag: expands out of the card, returns to it =================
+const dlg = $('dlg'), big = $('big'), bigTag = $('bigTag'), scrim = $('scrim'), dbar = $('dbar');
+const P = new Spring(0, 0.86, 0.42);
+let openId = null, fin = null, from = null, pOn = false, opener = null;
+function measure() {
+  big.style.transform = 'none';
+  const vw = innerWidth, vh = innerHeight, W = Math.min(480, vw - 32);
+  big.style.width = W + 'px';
+  // no scrolling inside the opened tag: a tall tag is scaled down to fit the screen instead
+  const H = big.offsetHeight, S = Math.min(1, (vh - 84) / H, (vw - 24) / W);
+  fin = {L: (vw - W * S) / 2, T: Math.max(68, (vh - H * S) / 2), W, S}; // keep clear of the Close bar
+  big.style.left = fin.L + 'px'; big.style.top = fin.T + 'px';
+}
+function source() {
+  const o = els.get(openId); if (!o) return null;
+  const r = o.sw.getBoundingClientRect();
+  return r.width ? {r, rot: o.rest} : null;
+}
+function applyP() {
+  const p = P.x, q = Math.max(0, Math.min(1, p));
+  scrim.style.opacity = q; dbar.style.opacity = q;
+  if (!from) { big.style.transform = `translateY(${(1 - p) * 24}px) scale(${fin.S * (0.94 + 0.06 * p)})`; big.style.opacity = q; return; }
+  const s0 = from.r.width / fin.W;
+  big.style.transform = `translate(${(from.r.left - fin.L) * (1 - p)}px,${(from.r.top - fin.T) * (1 - p)}px) rotate(${from.rot * (1 - p)}deg) scale(${s0 + (fin.S - s0) * p})`;
+  big.style.opacity = Math.min(1, q * 4);
+}
+function animateP() {
+  if (RM()) { P.snap(); applyP(); return afterP(); }
+  if (pOn) return; pOn = true;
+  run(dt => { P.step(dt); applyP(); if (P.done(0.001)) { P.snap(); applyP(); pOn = false; afterP(); return false; } });
+}
+function afterP() {
+  if (P.t === 0 && dlg.open) {
+    dlg.close();
+    const o = els.get(openId); if (o) o.sw.style.visibility = '';
+    (opener && opener.isConnected ? opener : els.get(openId)?.w.querySelector('.open'))?.focus({preventScroll: true});
+    openId = null;
+  }
+}
+function openTag(id) {
+  const p = people().find(x => x.id === id); if (!p) return;
+  if (openId && openId !== id) { const prev = els.get(openId); if (prev) prev.sw.style.visibility = ''; }
+  const o = els.get(id);
+  opener = o?.w.querySelector('.open') || null;
+  openId = id;
+  bigTag.innerHTML = tagHTML(p, true);
+  bigTag.className = 'tag' + (id === me?.uid ? ' you' : '');
+  if (!dlg.open) { dlg.showModal(); $('dClose').focus({preventScroll: true}); }
+  measure(); from = source();
+  if (o) { settle(o); o.sw.style.visibility = 'hidden'; }
+  applyP(); // paint the starting frame (at the card) before the first animation tick
+  P.t = 1; animateP();
+}
+function closeTag() {
+  if (!dlg.open) return;
+  from = source(); // re-read: the card may have moved
+  P.t = 0; animateP();
+}
+dlg.addEventListener('cancel', e => { e.preventDefault(); closeTag(); });
+scrim.addEventListener('click', closeTag);
+$('dClose').onclick = closeTag;
+$('dCopy').onclick = async () => {
+  const p = people().find(x => x.id === openId); if (!p) return;
+  const text = `${p.name}'s Secret Santa wishes\n` + sortItems(p.items).map(it => `- ${it.title}${it.price ? ` (${it.price})` : ''}${it.note ? `, ${it.note}` : ''}${okUrl(it.link) ? ` ${it.link}` : ''}`).join('\n') + (p.hints ? `\nGood to know: ${p.hints}` : '');
+  try { await navigator.clipboard.writeText(text); $('dCopy').textContent = 'Copied'; } catch { $('dCopy').textContent = "Couldn't copy"; }
+  setTimeout(() => { $('dCopy').textContent = 'Copy wishes'; }, 1600);
+};
+addEventListener('resize', () => { if (dlg.open && P.t === 1) { measure(); from = source(); applyP(); } });
+
+// "Surprise me": a highlight shuffles across the tags, slows down, and opens where it lands
+let shuffling = false;
+$('lucky').onclick = async () => {
+  if (shuffling) return;
+  const tags = [...board.children].filter(w => w.dataset.id !== me?.uid);
+  const pool = tags.length ? tags : [...board.children];
+  if (!pool.length) return;
+  shuffling = true;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (!RM() && pool.length > 1) {
+    let delay = 50, prev = null;
+    for (let i = 0; i < 14; i++) {
+      const w = i === 13 ? pick : pool[Math.floor(Math.random() * pool.length)];
+      prev?.classList.remove('hl'); w.classList.add('hl'); prev = w;
+      await new Promise(r => setTimeout(r, delay)); delay *= 1.2;
+    }
+    pick.scrollIntoView({block: 'center', behavior: 'smooth'});
+    await new Promise(r => setTimeout(r, 520));
+    pick.classList.remove('hl');
+  } else pick.scrollIntoView({block: 'center'});
+  shuffling = false;
+  openTag(pick.dataset.id);
+};
+
+// ================= data =================
+if (!config.apiKey || String(config.apiKey).startsWith('PASTE')) {
+  $('whoami').textContent = 'Setup needed';
+  setEmpty('Almost ready', 'Add your Firebase settings to firebase-config.js to switch the board on (see README).');
+  throw new Error('firebase-config.js is not filled in');
+}
+
+const app = initializeApp(config);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let editing = null, lastRemoved = null, chain = Promise.resolve(), unsub = null, fieldsLoaded = false, justAdded = null;
+const mineDoc = () => rows[me?.uid] || {items: [], hints: '', name: ''};
+const defaultName = u => u.displayName || u.email.split('@')[0].split(/[._-]+/).map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join(' ');
+const people = () => Object.keys(rows).filter(id => (rows[id].items || []).length || rows[id].hints)
+  .map(id => ({...rows[id], id, label: (rows[id].name || 'A colleague') + (id === me?.uid ? ' (you)' : '')}))
+  .sort((a, b) => (b.id === me?.uid) - (a.id === me?.uid) || a.label.localeCompare(b.label));
+
+// ---- sign-in ----
+let finishLink = null;
+$('lf').addEventListener('submit', async e => {
+  e.preventDefault();
+  let v = $('lEmail').value.trim().toLowerCase();
+  if (!v.includes('@')) v += '@' + DOMAIN;
+  if (!allowed(v)) return toast('ltoast', `Please use your @${DOMAIN} address.`, null, true);
+  if (finishLink) { const f = finishLink; finishLink = null; $('lSend').textContent = 'Email me a sign-in link'; return f(v); }
+  $('lSend').disabled = true;
+  try {
+    await sendSignInLinkToEmail(auth, v, {url: location.origin + location.pathname, handleCodeInApp: true});
+    store.set('ssEmail', v);
+    toast('ltoast', `Check ${v} for your sign-in link. Open it on this device.`);
+    burstFrom($('lSend'), 40);
+  } catch (err) {
+    console.error(err);
+    toast('ltoast', "Couldn't send the link. Check the address and try again.", null, true);
+  } finally { $('lSend').disabled = false; }
+});
+
+$('out').onclick = () => signOut(auth);
+
+if (isSignInWithEmailLink(auth, location.href)) {
+  const saved = store.get('ssEmail');
+  const finish = async email => {
+    try {
+      await signInWithEmailLink(auth, email, location.href);
+      store.set('ssEmail', null);
+      history.replaceState(null, '', location.pathname);
+    } catch (err) {
+      console.error(err);
+      toast('ltoast', 'That sign-in link has expired or was already used. Request a new one.', null, true);
+    }
+  };
+  if (saved) finish(saved);
+  else {
+    finishLink = finish;
+    $('lSend').textContent = 'Finish signing in';
+    toast('ltoast', 'You opened the link on a different device: enter your email and press the button to finish signing in.');
+  }
+}
+
+onAuthStateChanged(auth, async u => {
+  if (unsub) { unsub(); unsub = null; }
+  if (dlg.open) { P.snap(); P.t = 0; P.snap(); afterP(); }
+  rows = {}; ready = false; fieldsLoaded = false; editing = null;
+  $('save').disabled = $('saveHints').disabled = $('lucky').disabled = true;
+  if (u && !allowed(u.email)) {
+    await signOut(auth);
+    toast('ltoast', `Only @${DOMAIN} accounts can join this board.`, null, true);
+    return;
+  }
+  me = u;
+  $('login').hidden = !!u;
+  $('editor').hidden = !u;
+  $('out').hidden = !u;
+  $('whoami').textContent = u ? 'Signed in as ' + u.email : 'Not signed in';
+  if (!u) {
+    renderBoard([]);
+    setStat('sPeople', null); setStat('sWishes', null);
+    return setEmpty('Sign in to see the board', `The gift tags are only visible to @${DOMAIN} colleagues.`);
+  }
+  setEmpty('Unwrapping the board…', 'One moment.');
+  toast('toast', 'Connecting to the board…');
+  const slow = setTimeout(() => { if (!ready && me === u) dbProblem({code: 'timeout'}); }, 10000);
+  unsub = onSnapshot(collection(db, 'wishes'), {includeMetadataChanges: true}, snap => {
+    const next = {};
+    snap.forEach(d => next[d.id] = d.data());
+    rows = next;
+    if (!snap.metadata.fromCache && !ready) {
+      ready = true;
+      clearTimeout(slow);
+      $('save').disabled = $('saveHints').disabled = false;
+      toast('toast', '');
+    }
+    if (!ready) return;
+    if (!fieldsLoaded) {
+      fieldsLoaded = true;
+      const m = mineDoc();
+      if (document.activeElement !== $('wName')) $('wName').value = m.name || defaultName(u);
+      if (document.activeElement !== $('wHints')) $('wHints').value = m.hints || '';
+    }
+    render();
+  }, err => {
+    console.error(err);
+    clearTimeout(slow);
+    dbProblem(err);
+  });
+});
+
+function dbProblem(err) {
+  const code = err?.code || '', msg = String(err?.message || '');
+  let t, s;
+  if (code === 'permission-denied') {
+    t = 'The database refused access';
+    s = 'In Firebase → Firestore Database → Rules, paste the contents of firestore.rules and click Publish. Then sign out and back in.';
+  } else if (/does not exist|not-found/i.test(code + ' ' + msg) || code === 'failed-precondition') {
+    t = 'No database found';
+    s = 'In Firebase → Firestore Database, click Create database (Standard edition, database ID "(default)").';
+  } else {
+    t = "Can't reach the database";
+    s = 'An ad blocker or privacy extension may be blocking firestore.googleapis.com: allow this site, or try another browser or a private window. Also check Firestore Database is created in Firebase.';
+  }
+  setEmpty(t, s);
+  toast('toast', `${t}. ${s}${code ? ` (${code})` : ''}`, null, true);
+}
+
+// ---- saving ----
+function save(next) {
+  if (!me || !ready) return;
+  const data = {items: next.items || [], hints: next.hints || '', name: (next.name || defaultName(me)).slice(0, 60), updated: Date.now()};
+  rows[me.uid] = data;
+  render();
+  const ref = doc(db, 'wishes', me.uid);
+  chain = chain.then(() => setDoc(ref, data)).catch(e => {
+    console.error(e);
+    toast('toast', "Couldn't save just now. Check your connection and try again.", null, true);
+  });
+}
+
+function renderMine() {
+  const items = mineDoc().items || [];
+  $('mine').innerHTML = items.map((it, i) => `<li data-id="${esc(it.id)}"${it.id === justAdded ? ' class="in"' : ''}><span>${it.top ? '<em>★</em>' : ''}${esc(it.title)}</span>
+   <div class="ic"><button type="button" data-a="up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-a="edit" aria-label="Edit ${esc(it.title)}">Edit</button><button type="button" data-a="del" aria-label="Remove ${esc(it.title)}">✕</button></div></li>`).join('');
+  justAdded = null;
+}
+
+function render() {
+  renderMine();
+  const q = $('q').value.trim().toLowerCase();
+  const all = people();
+  const shown = q ? all.filter(p => (p.label + ' ' + (p.hints || '') + ' ' + (p.items || []).map(i => i.title + ' ' + (i.note || '')).join(' ')).toLowerCase().includes(q)) : all;
+  setStat('sPeople', all.length);
+  setStat('sWishes', all.reduce((s, p) => s + (p.items || []).length, 0));
+  $('lucky').disabled = !shown.length;
+  renderBoard(shown);
+  if (!shown.length) {
+    if (q && all.length) setEmpty('No tags match that search', 'Try a different name or gift.');
+    else setEmpty('The board is still empty', 'Be the first to pin a gift tag: add a wish on the left.');
+  } else $('empty').hidden = true;
+  if (openId && !all.some(p => p.id === openId)) closeTag();
+}
+
+function resetForm() {
+  editing = null;
+  $('f').reset();
+  $('save').textContent = 'Add to my tag';
+  $('cancel').hidden = true;
+}
+
+const currentName = () => $('wName').value.trim() || mineDoc().name || defaultName(me);
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('wTitle').value.trim();
+  if (!title) return;
+  const wasEditing = !!editing;
+  const d = mineDoc();
+  let items = (d.items || []).map(x => ({...x}));
+  // keep any link/budget/note saved before those fields were removed
+  const prev = items.find(x => x.id === editing) || {};
+  const it = {...prev, id: editing || uid(), title, top: $('wTop').checked};
+  if (it.top) items = items.map(x => ({...x, top: false}));
+  const i = items.findIndex(x => x.id === it.id);
+  if (i >= 0) items[i] = it; else { items.push(it); justAdded = it.id; }
+  save({...d, name: currentName(), items});
+  toast('toast', wasEditing ? 'Wish updated.' : 'Added to your tag.');
+  if (!wasEditing) { burstFrom($('save'), it.top ? 110 : 70); dispatchEvent(new Event('santa:cheer')); }
+  resetForm();
+  $('wTitle').focus();
+});
+
+$('cancel').onclick = resetForm;
+
+$('mine').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const li = b.closest('li'), id = li.dataset.id, d = mineDoc(), items = (d.items || []).map(x => ({...x}));
+  const i = items.findIndex(x => x.id === id);
+  if (i < 0) return;
+  if (b.dataset.a === 'edit') {
+    const it = items[i];
+    editing = id;
+    $('wTitle').value = it.title; $('wTop').checked = !!it.top;
+    $('save').textContent = 'Save changes'; $('cancel').hidden = false;
+    $('wTitle').focus();
+  } else if (b.dataset.a === 'up' && i > 0) {
+    [items[i - 1], items[i]] = [items[i], items[i - 1]];
+    save({...d, items});
+  } else if (b.dataset.a === 'del') {
+    const go = () => {
+      lastRemoved = {it: items[i], at: i};
+      items.splice(i, 1);
+      if (editing === id) resetForm();
+      save({...d, items});
+      toast('toast', `Removed "${lastRemoved.it.title}".`, () => {
+        if (!lastRemoved) return;
+        const cur = mineDoc(), list = (cur.items || []).map(x => ({...x}));
+        list.splice(Math.min(lastRemoved.at, list.length), 0, lastRemoved.it);
+        justAdded = lastRemoved.it.id;
+        lastRemoved = null;
+        save({...cur, items: list});
+        toast('toast', 'Wish restored.');
+      });
+    };
+    if (RM()) return go();
+    const h = li.offsetHeight;
+    li.animate([{opacity: 1, height: h + 'px', transform: 'none'}, {opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', transform: 'translateX(24px)'}], {duration: 220, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}).finished.then(go, go);
+  }
+});
+
+$('saveHints').onclick = () => {
+  save({...mineDoc(), name: currentName(), hints: $('wHints').value.trim()});
+  toast('toast', 'Saved.');
+  burstFrom($('saveHints'), 30);
+};
+
+$('q').addEventListener('input', render);
+</script>
+</body>
+</html>

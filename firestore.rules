@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with a verified @inditechme.com address
+    function isColleague() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches('.*@inditechme[.]com$');
+    }
+
+    // One gift tag per person, stored under their user id.
+    // Every colleague can read all tags; each person can only write their own.
+    match /wishes/{userId} {
+      allow read: if isColleague();
+      allow create, update: if isColleague()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['items', 'hints', 'name', 'updated'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 30
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.hints is string && request.resource.data.hints.size() <= 300;
+      allow delete: if isColleague() && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
