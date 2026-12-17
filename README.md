@@ -12,7 +12,8 @@ Secret Santa wishlist board for the **X-citing Carnival** on 26 December. Collea
 | `sound.js` | Santa's laugh and voice, sleigh bells, carols and cartoon effects. The speaker button in the top bar turns all sound off |
 | `voice/` | Santa's lines and laughs as small MP3 files, made with the open [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model |
 | `firebase-config.js` | Your Firebase project settings and the allowed domain |
-| `firestore.rules` | Database rules: only @inditechme.com colleagues can read, and each person can write only their own tag |
+| `firestore.rules` | Database rules: only @inditechme.com colleagues can read, and each person can write only their own tag. Who someone drew is readable only by them |
+| `mailer.gs` | Emails people when the colleague they drew changes their tag. It runs in Google Apps Script, not on the website |
 
 ## One-time setup (about 10 minutes)
 
@@ -46,12 +47,28 @@ The rules are what actually enforce the domain: someone outside @inditechme.com 
 
 GitHub Pages on a free account needs a **public** repository. That's fine here: the code is public, but the wishes stay in Firebase behind the domain rules.
 
+### 5. Turn on update emails
+Colleagues can pick who they drew and get an email when that person changes their tag. The emails are sent by a small free Google Apps Script, from the Google account that owns the script.
+
+1. If the board was set up before this feature existed, publish the current `firestore.rules` again (step 3). The "Who did you draw?" panel stays hidden until you do.
+2. In the Firebase console, open **Project settings → Service accounts** and click **Generate new private key**. A `.json` file downloads. It gives full access to the database, so never add it to this repository or send it to anyone.
+3. Go to https://script.google.com, click **New project**, replace the sample code with the contents of `mailer.gs`, and save.
+4. In the script's **Project Settings → Script properties**, add a property named `SERVICE_ACCOUNT`. For its value, paste everything in the `.json` file. Save, then delete the file from your computer.
+5. Back in the editor, choose `setup` in the toolbar and click **Run**. Google asks for permission; if it warns that the app isn't verified, choose **Advanced** and continue, since the script is your own. The log should say "Ready".
+
+The script checks every 5 minutes and waits until someone has stopped editing for 2 minutes, so several quick edits arrive as one email. Reordering wishes or changing only a name doesn't send anything.
+
+- **Limits:** a personal Google account can send to 100 people a day, a Google Workspace account to 1,500. If the limit runs out, the rest go out the next day.
+- **Who can see the picks:** colleagues can't. Anyone with access to the Firebase project can look them up under **Firestore Database → watches**, and whoever owns the script may see sent or bounced emails in their mailbox. If the organiser is also playing, someone who isn't could own both.
+- **To switch it off:** delete the `checkTags` trigger on the script's **Triggers** page.
+
 ## How colleagues use it
 1. Open the link, enter their work email and choose a password (a new one, not their work password).
 2. Click the confirmation link in the email, then go back to the board. This happens only once; after that, email and password are enough.
 3. Add wishes (mark one as a top pick) and add "Good to know" hints such as sizes or allergies.
 4. Tap any tag on the board to open it in a larger view, where **Copy wishes** copies that list. **Surprise me** shuffles across the tags and opens one at random.
-5. In the header, drag the tree to spin it, and tap a bauble, the star or a gift for a sparkle.
+5. Under **Who did you draw?**, pick the person you're Secret Santa for to get an email whenever they change their tag. They aren't told. They appear in the list once they've pinned a tag.
+6. In the header, drag the tree to spin it, and tap a bauble, the star or a gift for a sparkle.
 
 All motion is turned off or simplified for anyone whose device is set to reduce motion.
 

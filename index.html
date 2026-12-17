@@ -76,8 +76,9 @@ h1{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:clamp(34px,5.2vw,5
 
 .grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
-.panel{background:linear-gradient(160deg,var(--green) 0%,#173a28 100%);border:1px solid rgba(233,196,106,.45);border-radius:20px;padding:22px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(246,227,161,.18);position:sticky;top:80px}
-@media(max-width:900px){.panel{position:static}}
+.panel{background:linear-gradient(160deg,var(--green) 0%,#173a28 100%);border:1px solid rgba(233,196,106,.45);border-radius:20px;padding:22px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(246,227,161,.18)}
+.side{display:grid;gap:20px;position:sticky;top:80px}
+@media(max-width:900px){.side{position:static}}
 .panel h2,.boardhead h2{font-family:Cinzel,Georgia,serif;font-weight:600;font-size:24px;line-height:1.1;margin:0 0 4px;color:var(--gold2)}
 .panel p.sub{margin:0 0 16px;color:#cfe3d6;font-size:15px}
 label{display:block;font-size:14px;font-weight:600;color:#e6f0ea;margin:12px 0 6px}
@@ -229,6 +230,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 <main class="band wrap" style="padding-top:8px">
  <div class="grid">
+  <div class="side" id="side">
   <section class="panel" aria-labelledby="loginTitle" id="login" hidden>
    <h2 id="loginTitle">Sign in to join</h2>
    <p class="sub">This board is only for colleagues with an @<span class="dom"></span> email address.</p>
@@ -273,6 +275,19 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
    <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </section>
 
+  <section class="panel" aria-labelledby="gTitle" id="giftee" hidden>
+   <h2 id="gTitle">Who did you draw?</h2>
+   <p class="sub" id="gSub"></p>
+   <form id="gf">
+    <label for="gWho">I'm Secret Santa for</label>
+    <select id="gWho" aria-describedby="gTip"></select>
+    <p class="tip" id="gTip">Not on the list? They haven't pinned a tag yet.</p>
+    <div class="btns"><button class="btn" id="gSave" type="submit">Email me their updates</button><button class="btn ghost" id="gStop" type="button">Stop the emails</button></div>
+   </form>
+   <div class="toast" id="gtoast" role="status" aria-live="polite"></div>
+  </section>
+  </div>
+
   <section aria-labelledby="boardTitle">
    <div class="boardhead">
     <div><h2 id="boardTitle">The board</h2><p>Tap a tag to open it. Gold diamonds mark each person's top pick.</p></div>
@@ -309,7 +324,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 import config from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, doc, onSnapshot, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const DOMAIN = (config.allowedDomain || 'inditechme.com').toLowerCase();
 const $ = id => document.getElementById(id);
@@ -557,6 +572,11 @@ for (let i = 0; i < 12; i++) {
   $('sDaysL').textContent = d === 0 ? "It's carnival day!" : d === 1 ? 'day to the carnival' : 'days to the carnival';
 }
 
+// The side column sticks while the board scrolls; when it's taller than the screen, it sticks by its bottom edge instead
+const side = $('side'), stickSide = () => { side.style.top = Math.min(80, innerHeight - side.offsetHeight - 16) + 'px'; };
+new ResizeObserver(stickSide).observe(side);
+addEventListener('resize', stickSide);
+
 function setEmpty(t, s) { $('emptyT').textContent = t; $('emptyS').textContent = s; $('empty').hidden = false; }
 function toast(el, msg, undo, err) {
   const t = $(el);
@@ -777,6 +797,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 let editing = null, lastRemoved = null, chain = Promise.resolve(), unsub = null, fieldsLoaded = false, justAdded = null;
+let watch = null, unsubWatch = null; // who I'm Secret Santa for; mailer.gs sends the emails
 const mineDoc = () => rows[me?.uid] || {items: [], hints: '', name: ''};
 const defaultName = u => u.displayName || u.email.split('@')[0].split(/[._-]+/).map(w => w ? w[0].toUpperCase() + w.slice(1) : '').join(' ');
 const people = () => Object.keys(rows).filter(id => (rows[id].items || []).length || rows[id].hints)
@@ -901,6 +922,8 @@ onAuthStateChanged(auth, enter);
 
 async function enter(u) {
   if (unsub) { unsub(); unsub = null; }
+  if (unsubWatch) { unsubWatch(); unsubWatch = null; }
+  watch = null; $('giftee').hidden = true; $('gWho').value = ''; toast('gtoast', '');
   if (dlg.open) { P.snap(); P.t = 0; P.snap(); afterP(); }
   rows = {}; ready = false; fieldsLoaded = false; editing = null;
   $('save').disabled = $('saveHints').disabled = $('lucky').disabled = true;
@@ -955,6 +978,13 @@ async function enter(u) {
     clearTimeout(slow);
     dbProblem(err);
   });
+  // The panel stays hidden if the published database rules don't cover it yet
+  unsubWatch = onSnapshot(doc(db, 'watches', u.uid), snap => {
+    watch = snap.data() || null;
+    $('gWho').value = '';
+    $('giftee').hidden = false;
+    renderWatch();
+  }, err => console.error(err));
 }
 
 function dbProblem(err) {
@@ -994,8 +1024,44 @@ function renderMine() {
   justAdded = null;
 }
 
+// ---- emails about the person I drew ----
+let whoSig = '';
+function renderWatch() {
+  if (!me) return;
+  const sel = $('gWho'), chosen = sel.value || watch?.who || '';
+  const list = people().filter(p => p.id !== me.uid).map(p => [p.id, p.label]);
+  const nameOf = id => rows[id]?.name || 'your colleague';
+  if (watch && !list.some(([id]) => id === watch.who)) list.unshift([watch.who, nameOf(watch.who)]); // they cleared their tag
+  const html = '<option value="">Choose a colleague</option>' + list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+  if (html !== whoSig) sel.innerHTML = whoSig = html; // untouched otherwise, so an open list doesn't close
+  sel.value = chosen;
+  $('gSub').textContent = watch
+    ? `We'll email ${watch.email} when ${nameOf(watch.who)} changes their tag. They won't be told.`
+    : "Pick them here and we'll email you whenever they change their tag. They won't be told.";
+  $('gSave').hidden = !!watch && sel.value === watch.who;
+  $('gSave').disabled = !sel.value;
+  $('gStop').hidden = !watch;
+}
+$('gWho').addEventListener('change', () => { toast('gtoast', ''); renderWatch(); });
+async function saveWatch(write, done) {
+  const u = me;
+  toast('gtoast', 'Saving…');
+  $('gWho').focus({preventScroll: true}); // the pressed button is about to disappear
+  try { await write(doc(db, 'watches', u.uid)); if (me === u) toast('gtoast', done); }
+  catch (err) { console.error(err); if (me === u) toast('gtoast', "Couldn't save just now. Check your connection and try again.", null, true); }
+}
+$('gf').addEventListener('submit', e => {
+  e.preventDefault();
+  const who = $('gWho').value;
+  if (!me || !who) return;
+  const data = {who, email: me.email, site: (location.origin + location.pathname).slice(0, 200)};
+  saveWatch(ref => setDoc(ref, data), 'Emails are on.');
+});
+$('gStop').onclick = () => { if (me) saveWatch(deleteDoc, 'Emails are off.'); };
+
 function render() {
   renderMine();
+  renderWatch();
   const q = $('q').value.trim().toLowerCase();
   const all = people();
   const shown = q ? all.filter(p => (p.label + ' ' + (p.hints || '') + ' ' + (p.items || []).map(i => i.title + ' ' + (i.note || '')).join(' ')).toLowerCase().includes(q)) : all;
