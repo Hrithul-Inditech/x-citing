@@ -60,6 +60,7 @@ The script checks every 5 minutes and waits until someone has stopped editing fo
 
 - **Limits:** a personal Google account can send to 100 people a day, a Google Workspace account to 1,500. If the limit runs out, the rest go out the next day.
 - **Who can see the picks:** colleagues can't. Anyone with access to the Firebase project can look them up under **Firestore Database → watches**, and whoever owns the script may see sent or bounced emails in their mailbox. If the organiser is also playing, someone who isn't could own both.
+- **After changing `mailer.gs` or `firestore.rules`:** paste the new version into the script editor and save, or publish the rules again. Pushing to GitHub doesn't update either one.
 - **To switch it off:** delete the `checkTags` trigger on the script's **Triggers** page.
 
 ## How colleagues use it
@@ -67,7 +68,7 @@ The script checks every 5 minutes and waits until someone has stopped editing fo
 2. Click the confirmation link in the email, then go back to the board. This happens only once; after that, email and password are enough.
 3. Add wishes (mark one as a top pick) and add "Good to know" hints such as sizes or allergies.
 4. Tap any tag on the board to open it in a larger view, where **Copy wishes** copies that list. **Surprise me** shuffles across the tags and opens one at random.
-5. Under **Who did you draw?**, pick the person you're Secret Santa for to get an email whenever they change their tag. They aren't told. They appear in the list once they've pinned a tag.
+5. Under **Who did you draw?**, pick the person you're Secret Santa for to get an email whenever they change their tag. They aren't told. If they haven't pinned a tag yet, choose **Not on this list: add by email** and type their work email. The first email then arrives when they pin their tag.
 6. In the header, drag the tree to spin it, and tap a bauble, the star or a gift for a sparkle.
 
 All motion is turned off or simplified for anyone whose device is set to reduce motion.

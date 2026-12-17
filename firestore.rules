@@ -25,13 +25,16 @@ service cloud.firestore {
 
     // Who someone is Secret Santa for, stored under the Santa's own user id.
     // Only that Santa can read it, so nobody can find out who is following their tag.
+    // "who" is a user id, or a work email for someone who hasn't joined the board yet.
     match /watches/{userId} {
       allow read, delete: if isColleague() && request.auth.uid == userId;
       allow create, update: if isColleague()
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['who', 'email', 'site'])
         && request.resource.data.who is string && request.resource.data.who.size() <= 128
+        && request.resource.data.who.matches('[A-Za-z0-9]+|[^@/ ]+@inditechme[.]com')
         && request.resource.data.who != userId
+        && request.resource.data.who != request.auth.token.email
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.site is string && request.resource.data.site.size() <= 200;
     }

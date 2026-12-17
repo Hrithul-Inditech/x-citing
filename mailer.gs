@@ -31,10 +31,12 @@ function checkTags() {
     db.query('wishes', 'updated', 'GREATER_THAN_OR_EQUAL', {integerValue: String(now - LOOK_BACK)}).forEach(t => {
       const age = now - t.data.updated;
       if (age >= 0 && age < QUIET) return;
-      const key = 'tag_' + t.id, saved = props.getProperty(key);
-      const before = saved && JSON.parse(saved), after = fingerprint_(t.data);
+      const key = 'tag_' + t.id, saved = props.getProperty(key) || JSON.stringify(fingerprint_({})); // a new tag starts out empty
+      const before = JSON.parse(saved), after = fingerprint_(t.data);
       if (JSON.stringify(after) === saved) return;
-      const santas = before ? db.query('watches', 'who', 'EQUAL', {stringValue: t.id}) : []; // brand-new tag: nothing to compare with
+      // Their Santa picked them from the list (user id), or typed their email before they had a tag
+      const ids = [t.id, db.emailOf(t.id)].filter(Boolean).map(v => ({stringValue: v}));
+      const santas = db.query('watches', 'who', 'IN', {arrayValue: {values: ids}});
       if (santas.length > MailApp.getRemainingDailyQuota()) return console.warn('Out of emails for today; trying again later.');
       // Remembered before sending: if something breaks, an email is missed rather than repeated every 5 minutes
       props.setProperty(key, JSON.stringify(after));
@@ -70,30 +72,35 @@ function message_(tag, before, after, site) {
   const items = wishes_(tag).sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0));
   const fresh = items.filter(it => before.w.indexOf(hash_([it.title, it.note, it.price, it.link])) < 0);
   const gone = before.w.length + fresh.length - after.w.length;
+  const first = !before.w.length && !before.h; // nothing was on the tag before
   const other = [];
   if (gone > 0) other.push(gone === 1 ? 'One earlier wish was removed or reworded.' : gone + ' earlier wishes were removed or reworded.');
   if (after.t !== before.t) other.push(after.t ? 'They chose a different top pick.' : 'They no longer have a top pick.');
   if (after.h !== before.h) other.push(after.h ? 'Their "Good to know" hints changed.' : 'They removed their "Good to know" hints.');
-  const parts = ['Ho ho ho! ' + name + ' changed their gift tag.'];
-  if (fresh.length) parts.push('New on the tag:\n' + fresh.map(line).join('\n'));
-  if (other.length) parts.push(other.join('\n'));
-  parts.push('The whole tag now:\n' + (items.length ? items.map(line).join('\n') : '  No wishes at the moment.') + (tag.hints ? '\n\nGood to know: ' + tag.hints : ''));
+  const parts = ['Ho ho ho! ' + name + (first ? ' pinned their gift tag.' : ' changed their gift tag.')];
+  if (!first && fresh.length) parts.push('New on the tag:\n' + fresh.map(line).join('\n'));
+  if (!first && other.length) parts.push(other.join('\n'));
+  parts.push((first ? 'On the tag:\n' : 'The whole tag now:\n') + (items.length ? items.map(line).join('\n') : '  No wishes at the moment.') + (tag.hints ? '\n\nGood to know: ' + tag.hints : ''));
   if (site) parts.push('Open the board: ' + site);
   parts.push('You get these emails because you said you are Secret Santa for ' + name + '. To stop them, open the board and press "Stop the emails". ' + name + " doesn't know you follow their tag.");
-  return {subject: name + ' changed their Secret Santa wishlist', body: parts.join('\n\n')};
+  return {subject: name + (first ? ' pinned' : ' changed') + ' their Secret Santa wishlist', body: parts.join('\n\n')};
 }
 
-// ---- database (Firestore's REST interface) ----
+// ---- database and accounts (Firebase's REST interfaces) ----
 function connect_() {
   const raw = PropertiesService.getScriptProperties().getProperty('SERVICE_ACCOUNT');
   if (!raw) throw new Error('Add the script property SERVICE_ACCOUNT first (see the README).');
   const account = JSON.parse(raw), token = token_(account);
+  const post = (url, body) => fetch_(url, {method: 'post', contentType: 'application/json', headers: {Authorization: 'Bearer ' + token}, payload: JSON.stringify(body)});
   return {
+    /** The work email behind a user id. The board itself never shows it. */
+    emailOf: id => {
+      const res = post('https://identitytoolkit.googleapis.com/v1/projects/' + account.project_id + '/accounts:lookup', {localId: [id]});
+      return res.users && res.users[0].email ? res.users[0].email.toLowerCase() : null;
+    },
     query: (collection, field, op, value) => {
-      const res = fetch_('https://firestore.googleapis.com/v1/projects/' + account.project_id + '/databases/(default)/documents:runQuery', {
-        method: 'post', contentType: 'application/json', headers: {Authorization: 'Bearer ' + token},
-        payload: JSON.stringify({structuredQuery: {from: [{collectionId: collection}], where: {fieldFilter: {field: {fieldPath: field}, op: op, value: value}}}})
-      });
+      const res = post('https://firestore.googleapis.com/v1/projects/' + account.project_id + '/databases/(default)/documents:runQuery',
+        {structuredQuery: {from: [{collectionId: collection}], where: {fieldFilter: {field: {fieldPath: field}, op: op, value: value}}}});
       return res.filter(r => r.document).map(r => ({id: r.document.name.split('/').pop(), data: plain_({mapValue: {fields: r.document.fields}})}));
     }
   };
@@ -101,7 +108,7 @@ function connect_() {
 function token_(account) {
   const enc = v => Utilities.base64EncodeWebSafe(v).replace(/=+$/, ''), now = Math.floor(Date.now() / 1000);
   const unsigned = enc(JSON.stringify({alg: 'RS256', typ: 'JWT'})) + '.' + enc(JSON.stringify({
-    iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+    iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
   }));
   const signature = enc(Utilities.computeRsaSha256Signature(unsigned, account.private_key));
   return fetch_('https://oauth2.googleapis.com/token', {
@@ -110,7 +117,7 @@ function token_(account) {
 }
 function fetch_(url, options) {
   const res = UrlFetchApp.fetch(url, Object.assign({muteHttpExceptions: true}, options));
-  if (res.getResponseCode() !== 200) throw new Error('The database answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 500));
+  if (res.getResponseCode() !== 200) throw new Error('Firebase answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 500));
   return JSON.parse(res.getContentText());
 }
 /** Firestore's typed values, such as {stringValue: 'x'}, as ordinary ones. */

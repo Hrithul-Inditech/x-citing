@@ -280,8 +280,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
    <p class="sub" id="gSub"></p>
    <form id="gf">
     <label for="gWho">I'm Secret Santa for</label>
-    <select id="gWho" aria-describedby="gTip"></select>
-    <p class="tip" id="gTip">Not on the list? They haven't pinned a tag yet.</p>
+    <select id="gWho"></select>
+    <div id="gNew" hidden>
+     <label for="gEmail">Their work email</label>
+     <div class="suffix"><input id="gEmail" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="first.last" aria-describedby="gTip"><span>@<span class="dom"></span></span></div>
+     <p class="tip" id="gTip">They don't need an account yet. You'll hear from us once they pin their tag, and whenever they change it.</p>
+    </div>
     <div class="btns"><button class="btn" id="gSave" type="submit">Email me their updates</button><button class="btn ghost" id="gStop" type="button">Stop the emails</button></div>
    </form>
    <div class="toast" id="gtoast" role="status" aria-live="polite"></div>
@@ -840,12 +844,12 @@ $('lShow').onclick = () => {
   $('lShow').setAttribute('aria-pressed', show);
 };
 
-function typedEmail() {
-  let v = $('lEmail').value.trim().toLowerCase();
-  if (!v) { toast('ltoast', 'Enter your work email first.', null, true); $('lEmail').focus(); return null; }
+function typedEmail(input = 'lEmail', out = 'ltoast', whose = 'your') {
+  let v = $(input).value.trim().toLowerCase();
+  if (!v) { toast(out, `Enter ${whose} work email first.`, null, true); $(input).focus(); return null; }
   if (!v.includes('@')) v += '@' + DOMAIN;
-  if (allowed(v)) return v;
-  toast('ltoast', `Please use your @${DOMAIN} address.`, null, true);
+  if (allowed(v) && /^[^@\s/]+@[^@]+$/.test(v)) return v;
+  toast(out, `Please use ${whose} @${DOMAIN} address.`, null, true);
   return null;
 }
 
@@ -923,7 +927,7 @@ onAuthStateChanged(auth, enter);
 async function enter(u) {
   if (unsub) { unsub(); unsub = null; }
   if (unsubWatch) { unsubWatch(); unsubWatch = null; }
-  watch = null; $('giftee').hidden = true; $('gWho').value = ''; toast('gtoast', '');
+  watch = null; $('giftee').hidden = true; $('gWho').value = $('gEmail').value = ''; toast('gtoast', '');
   if (dlg.open) { P.snap(); P.t = 0; P.snap(); afterP(); }
   rows = {}; ready = false; fieldsLoaded = false; editing = null;
   $('save').disabled = $('saveHints').disabled = $('lucky').disabled = true;
@@ -1026,23 +1030,25 @@ function renderMine() {
 
 // ---- emails about the person I drew ----
 let whoSig = '';
+const BY_EMAIL = '@'; // the "not on this list" choice
 function renderWatch() {
   if (!me) return;
   const sel = $('gWho'), chosen = sel.value || watch?.who || '';
   const list = people().filter(p => p.id !== me.uid).map(p => [p.id, p.label]);
-  const nameOf = id => rows[id]?.name || 'your colleague';
-  if (watch && !list.some(([id]) => id === watch.who)) list.unshift([watch.who, nameOf(watch.who)]); // they cleared their tag
-  const html = '<option value="">Choose a colleague</option>' + list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+  const nameOf = id => rows[id]?.name || (id.includes('@') ? id : 'your colleague');
+  if (watch && !list.some(([id]) => id === watch.who)) list.unshift([watch.who, nameOf(watch.who)]); // they cleared their tag, or were added by email
+  const html = `<option value="">Choose a colleague</option><option value="${BY_EMAIL}">Not on this list: add by email</option>` + list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
   if (html !== whoSig) sel.innerHTML = whoSig = html; // untouched otherwise, so an open list doesn't close
   sel.value = chosen;
   $('gSub').textContent = watch
-    ? `We'll email ${watch.email} when ${nameOf(watch.who)} changes their tag. They won't be told.`
+    ? `We'll email ${watch.email} when ${nameOf(watch.who)} ${watch.who.includes('@') ? 'pins or changes' : 'changes'} their tag. They won't be told.`
     : "Pick them here and we'll email you whenever they change their tag. They won't be told.";
+  $('gNew').hidden = sel.value !== BY_EMAIL;
   $('gSave').hidden = !!watch && sel.value === watch.who;
   $('gSave').disabled = !sel.value;
   $('gStop').hidden = !watch;
 }
-$('gWho').addEventListener('change', () => { toast('gtoast', ''); renderWatch(); });
+$('gWho').addEventListener('change', () => { toast('gtoast', ''); renderWatch(); if ($('gWho').value === BY_EMAIL) $('gEmail').focus(); });
 async function saveWatch(write, done) {
   const u = me;
   toast('gtoast', 'Saving…');
@@ -1052,8 +1058,11 @@ async function saveWatch(write, done) {
 }
 $('gf').addEventListener('submit', e => {
   e.preventDefault();
-  const who = $('gWho').value;
+  let who = $('gWho').value;
   if (!me || !who) return;
+  if (who === BY_EMAIL) who = typedEmail('gEmail', 'gtoast', 'their');
+  if (!who) return;
+  if (who === me.email) return toast('gtoast', "That's your own address. Enter the person you drew.", null, true);
   const data = {who, email: me.email, site: (location.origin + location.pathname).slice(0, 200)};
   saveWatch(ref => setDoc(ref, data), 'Emails are on.');
 });
